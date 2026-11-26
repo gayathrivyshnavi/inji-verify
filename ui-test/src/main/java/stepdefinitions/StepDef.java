@@ -45,6 +45,7 @@ import org.openqa.selenium.logging.LogEntry;
 import org.openqa.selenium.logging.LogType;
 import org.openqa.selenium.JavascriptExecutor;
 import api.InjiVerifyConfigManager;
+import exceptions.UnknownCredentialException;
 
 
 import com.aventstack.extentreports.Status;
@@ -4093,23 +4094,28 @@ public void verifyUploadButtonVisibleAfter2MinsIdle() {
 	    }
 	}
 
-	@Then("User enter the credential type {string}")
-	public void userEnterTheCredentialType(String credentialType) {
-	    try {
-	        new WebDriverWait(driver, Duration.ofSeconds(10))
-	            .until(ExpectedConditions.elementToBeClickable(
-	                By.xpath("//input[@placeholder='Search VC Type']")));
-	        vpverification.enterCredentialType(credentialType);
-	        test.log(Status.PASS, "Successfully entered credential type: " + credentialType);
-	    } catch (NoSuchElementException e) {
-	        logFailure(test, driver, "Element not found while entering credential type: " + credentialType, e);
-	        throw e;
-	    } catch (Exception e) {
-	        logFailure(test, driver, "Unexpected error occurred while entering credential type: " + credentialType, e);
-	        throw e;
-	    }
-	}
-
+    @Then("User enter the credential type {string}")
+    public void userEnterTheCredentialType(String credentialType) {
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(10))
+                    .until(ExpectedConditions.elementToBeClickable(
+                            By.xpath("//input[@placeholder='Search VC Type']")));
+            String searchText;
+            try {
+                searchText = api.VerifiableClaimsConfigManager.resolveCredentialName(credentialType);
+            } catch (UnknownCredentialException e) {
+                searchText = credentialType;
+            }
+            vpverification.enterCredentialType(searchText);
+            test.log(Status.PASS, "Successfully entered credential type: " + searchText);
+        } catch (NoSuchElementException e) {
+            logFailure(test, driver, "Element not found while entering credential type: " + credentialType, e);
+            throw e;
+        } catch (Exception e) {
+            logFailure(test, driver, "Unexpected error occurred while entering credential type: " + credentialType, e);
+            throw e;
+        }
+    }
 
 	@Then("Verify that Upload icon visible")
 	public void verifyThatUploadIconVisible() {
@@ -4282,7 +4288,7 @@ public void verifyUploadButtonVisibleAfter2MinsIdle() {
     @Given("User enters wrong URL in the address bar")
     public void userEntersWrongUrlInTheAddressBar() {
         try {
-            driver.get("http://invalid-url-for-testing.com");
+            driver.get("http://invalid-url-for-testing.test");
             test.log(Status.PASS, "Navigated to an invalid URL successfully.");
         } catch (org.openqa.selenium.WebDriverException e) {
             String message = e.getMessage() == null ? "" : e.getMessage();
