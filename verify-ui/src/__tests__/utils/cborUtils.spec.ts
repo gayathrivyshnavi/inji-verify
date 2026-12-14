@@ -17,7 +17,7 @@ jest.mock("@injistack/pixelpass", () => ({
 
 const mockDecode = decode as jest.MockedFunction<typeof decode>;
 const mockDecodeMultiple = decodeMultiple as jest.MockedFunction<typeof decodeMultiple>;
-const mockDecodeMappedData = decodeMappedData as jest.MockedFunction<typeof decodeMappedData>;
+const mockDecodeMappedData = decodeMappedData;
 
 describe("cborUtils", () => {
   let consoleWarnSpy: jest.SpyInstance;
@@ -31,6 +31,16 @@ describe("cborUtils", () => {
 
   it("converts bytes to lowercase hexadecimal", () => {
     expect(uint8ArrayToHex(new Uint8Array([0, 15, 16, 255]))).toBe("000f10ff");
+  });
+
+  it("preserves every byte value when decoding base64url mdoc input", () => {
+    const bytes = Uint8Array.from({ length: 256 }, (_, index) => index);
+    const encoded = btoa(String.fromCodePoint(...Array.from(bytes)))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    mockDecode.mockReturnValue({ issuerSigned: {} } as never);
+
+    expect(isMsoMdoc(encoded)).toBe(true);
+    expect(Array.from(mockDecode.mock.calls[0][0] as Uint8Array)).toEqual(Array.from(bytes));
   });
 
   it("recognises binary and valid hexadecimal CWT values", () => {
@@ -99,7 +109,7 @@ describe("cborUtils", () => {
       0x6c,
       ...Array.from("issuerSigned", (character) => character.charCodeAt(0)),
     ]);
-    const corruptMdoc = btoa(String.fromCharCode(...raw))
+    const corruptMdoc = btoa(String.fromCharCode(...Array.from(raw)))
       .replace(/\+/g, "-")
       .replace(/\//g, "_")
       .replace(/=+$/, "");
@@ -198,7 +208,11 @@ describe("cborUtils", () => {
   });
 
   it("renders JPEG and PNG image fields as data URIs", () => {
-    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0xff, 0xd9]);
+    const jpeg = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe0,
+      ...Array.from({ length: 256 }, (_, index) => index),
+      0xff, 0xd9,
+    ]);
     const png = new Uint8Array([
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
       0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
@@ -215,8 +229,8 @@ describe("cborUtils", () => {
 
     expect(extractMdocDisplayClaims("omppc3N1ZXJBdXRo")).toEqual({
       "org.iso.18013.5.1": {
-        portrait: `data:image/jpeg;base64,${btoa(String.fromCharCode(...jpeg))}`,
-        signature_usual_mark: `data:image/png;base64,${btoa(String.fromCharCode(...png))}`,
+        portrait: `data:image/jpeg;base64,${btoa(String.fromCharCode(...Array.from(jpeg)))}`,
+        signature_usual_mark: `data:image/png;base64,${btoa(String.fromCharCode(...Array.from(png)))}`,
       },
     });
   });
@@ -301,8 +315,8 @@ describe("cborUtils", () => {
     mockDecodeMultiple.mockReturnValue([
       { tag: 61, value: { value: ["protected", "unprotected", new Uint8Array([1]), "signature"] } },
     ] as never);
-    mockDecode.mockReturnValue({ 169: claimBytes } as never);
-    mockDecodeMappedData.mockReturnValue({ fullName: "Test User" } as never);
+    mockDecode.mockReturnValue({ 169: claimBytes });
+    mockDecodeMappedData.mockReturnValue({ fullName: "Test User" });
 
     expect(extractMappedClaim("a0", 169)).toEqual({ fullName: "Test User" });
     expect(mockDecodeMappedData).toHaveBeenCalledWith("cafe");
@@ -323,7 +337,7 @@ describe("cborUtils", () => {
     mockDecodeMultiple.mockReturnValue([
       { tag: 61, value: { value: [1, 2, new Uint8Array([1]), 4] } },
     ] as never);
-    mockDecode.mockReturnValue({} as never);
+    mockDecode.mockReturnValue({});
 
     expect(() => extractMappedClaim("a0", 169)).toThrow("Claim 169 not found in CWT");
   });

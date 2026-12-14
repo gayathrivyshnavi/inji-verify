@@ -49,8 +49,13 @@ public class UtilsTest {
     void coverPrivateConstructor() throws Exception {
         Constructor<Utils> constructor = Utils.class.getDeclaredConstructor();
         constructor.setAccessible(true);
-        Executable exec = () -> constructor.newInstance();
+        Executable exec = constructor::newInstance;
         assertDoesNotThrow(exec);
+    }
+
+    @Test
+    void isCwt_shouldReturnFalse_whenCredentialIsNull() {
+        assertFalse(Utils.isCwt(null));
     }
 
     @Test
@@ -652,9 +657,10 @@ public class UtilsTest {
 
     @Test
     void shouldThrowInvalidCredentialExceptionOnNull() {
-        assertThrows(InvalidCredentialException.class, () -> {
-            Utils.getCredentialFormat(null);
-        });
+        InvalidCredentialException error = assertThrows(
+                InvalidCredentialException.class, () -> Utils.getCredentialFormat(null));
+        assertEquals("Failed to determine credential type.", error.getMessage());
+        assertNull(error.getCause());
     }
 
     @Test
